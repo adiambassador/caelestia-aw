@@ -179,6 +179,70 @@ if ! command -v asusctl &>/dev/null; then
     echo
 fi
 
+# AMD GPU & VA-API Hardware Acceleration Check
+has_amd_gpu() {
+    if grep -qs "0x1002" /sys/class/drm/card*/device/vendor 2>/dev/null; then
+        return 0
+    fi
+    if command -v lspci &>/dev/null; then
+        if lspci 2>/dev/null | grep -iE 'vga|3d|display' | grep -qiE 'amd|ati|advanced micro devices'; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+check_amd_vaapi() {
+    if pacman -Q libva &>/dev/null && [ -f /usr/lib/dri/radeonsi_drv_video.so ]; then
+        return 0
+    fi
+    return 1
+}
+
+set_vaapi_default() {
+    local target_home="${HOME}"
+    if [ -n "${SUDO_USER:-}" ]; then
+        target_home="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+    fi
+
+    mkdir -p "$target_home/.cache/caelestia"
+    echo "vaapi" > "$target_home/.cache/caelestia/hwDecoder.txt"
+    if [ -n "${SUDO_USER:-}" ]; then
+        chown "$SUDO_USER:" "$target_home/.cache/caelestia/hwDecoder.txt" 2>/dev/null || true
+    fi
+
+    local conf="$target_home/.config/Unknown Organization/quickshell.conf"
+    if [ -f "$conf" ]; then
+        if grep -q "^hwDecoder=" "$conf"; then
+            sed -i 's/^hwDecoder=.*/hwDecoder=vaapi/' "$conf"
+        elif grep -q "\[WallpaperPauser\]" "$conf"; then
+            sed -i '/\[WallpaperPauser\]/a hwDecoder=vaapi' "$conf"
+        fi
+    fi
+}
+
+if has_amd_gpu; then
+    log "Checking hardware video decoding for AMD GPU..."
+    if check_amd_vaapi; then
+        success "AMD GPU detected with VA-API acceleration drivers (radeonsi) installed."
+        set_vaapi_default
+        success "VA-API configured as default video hardware decoder."
+    else
+        echo
+        echo -ne "${YELLOW}AMD GPU detected, but VA-API hardware decoding drivers (mesa, libva) are missing.\nHardware acceleration significantly reduces CPU usage and temperature during video playback.\nWould you like to install VA-API drivers now? [y/n]${RESET} "
+        read -r va_resp
+        if [[ "$va_resp" =~ ^[Yy]$ ]]; then
+            log "Installing VA-API drivers..."
+            sudo pacman -S --needed --noconfirm mesa libva libva-utils
+            set_vaapi_default
+            success "VA-API drivers installed and configured as default hardware decoder."
+        else
+            warn "Skipping VA-API drivers installation. Hardware decoding will remain disabled."
+        fi
+        echo
+    fi
+fi
+
 # Patching
 log "Building and installing shell modules and services..."
 run_step "CMake configuration" cmake -B /tmp/caelestia-shell-fork/build \

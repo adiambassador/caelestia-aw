@@ -33,20 +33,19 @@ This repo contains the  patcher and uninstall script. The actual code lives in t
 
 ### Warning:
 
-This patch repository as well as the parent repository are known to not work properly in arch based distros like CachyOS, EndevourOS and Manjaro.
-This intended only for Arch Linux. 
+This patch repository as well as the parent repository are known to not work ideally in arch based distros like CachyOS, EndevourOS and Manjaro.
+This intended only for Arch Linux. Install at your own risk.
 
 
 
 ## Features
 
-- **Video wallpapers:** `.mp4`, `.webm`, `.mkv`, `.gif` supported out of the box.
+- **Video wallpapers:** `.mp4`, `.webm`, `.mkv`, `.gif` supported out of the box. Audio toggle has been added as well.
 - **Separate animated picker:**  dedicated section in the launcher, no mixing with static wallpapers.
 - **Video thumbnails:**  generated with the refresh button, cached by file hash, invalidated on file change.
 - **Caelestia's Material You integration:**  dynamic color palette extracted from each video's representative frame.
 - **Intelligent pausing:**  wallpaper pauses while on battery power or when a fullscreen app is active.
 - **Real-time preview:**  scroll through the animated library and the wallpaper changes live.
-- **Software decoding:**  consistent performance across all hardware, no driver dependency.
 - **Hardware Decoding:** Added hardware decoders like VAAPI, VDPAU, VULKAN, CUDA and DRM. 
 - **Keyboard RGB sync:** Syncs the primary theme color to the keyboard for more cohesive appearance. Currently only for supported Asus laptops.
 

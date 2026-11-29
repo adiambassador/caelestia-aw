@@ -68,6 +68,16 @@ error() {
     echo -e "${RED}[✗]${RESET} $1"
 }
 
+detect_aur_helper() {
+    if command -v paru >/dev/null 2>&1; then
+        echo "paru"
+    elif command -v yay >/dev/null 2>&1; then
+        echo "yay"
+    else
+        echo ""
+    fi
+}
+
 run_step() {
     local msg=$1
     shift
@@ -114,7 +124,7 @@ run_compile_step() {
 }
 
 header() {
-    clear
+    clear 2>/dev/null || true
     echo -e "${MAGENTA}"
     cat << "EOF"
 		                ┏━╸┏━┓┏━╸╻  ┏━╸┏━┓╺┳╸╻┏━┓   ┏━┓╻ ╻
@@ -165,6 +175,28 @@ if command -v pacman &>/dev/null; then
             sudo pacman -S --noconfirm --overwrite "*" $MISSING
         fi
     '
+fi
+
+AUR_HELPER=$(detect_aur_helper)
+
+# Check if Caelestia CLI is installed
+if ! command -v caelestia &>/dev/null; then
+    log "Caelestia CLI not found. Installing base caelestia-cli from AUR..."
+    if [ -n "$AUR_HELPER" ]; then
+        run_step "Base caelestia-cli installed" "$AUR_HELPER" -S --noconfirm --overwrite "*" caelestia-cli
+    else
+        error "caelestia command is missing and no AUR helper (yay/paru) was found to install it."
+    fi
+fi
+
+# Check for broken libcava shared library links (e.g., following system library upgrades like sndio)
+if [ -f /usr/lib/libcava.so ] && ldd /usr/lib/libcava.so 2>/dev/null | grep -q "not found"; then
+    warn "libcava has broken shared library links. Rebuilding from AUR..."
+    if [ -n "$AUR_HELPER" ]; then
+        run_step "libcava rebuilt" "$AUR_HELPER" -S --rebuild --noconfirm libcava
+    else
+        warn "Could not rebuild libcava: no AUR helper found."
+    fi
 fi
 
 # Check asusctl
@@ -270,7 +302,7 @@ log "Restarting Caelestia service..."
 ) >/dev/null 2>>"$LOG_FILE" &
 spinner $! "Stopping Caelestia"
 
-nohup caelestia shell -d >/dev/null 2>&1 &
+nohup caelestia shell -d >>"$LOG_FILE" 2>&1 &
 success "Caelestia restarted in background"
 echo
 echo -e "${GREEN}$BORDER${RESET}"
